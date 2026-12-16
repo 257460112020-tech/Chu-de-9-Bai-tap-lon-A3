@@ -2,14 +2,14 @@ import random
 
 
 class Person:
-    def __init__(self, person_id, name, birth_year, parent_id=None, generation=1):
-        self.id = person_id
+    def __init__(self, person_id, name, birth_year, parent_id=None, generation=1,spouse_id=None, is_in_law=False):
+        self.id = person_id  self.pid = person_id*
         self.name = name
         self.birth_year = birth_year
         self.parent_id = parent_id
         self.generation = generation
-        self.spouse_id = None
-        self.is_in_law = False
+        self.spouse_id = spouse_id
+        self.is_in_law = is_in_law
         self.children = []
 
 
@@ -83,7 +83,7 @@ class FamilyDataGenerator:
                 next_id,
                 self._make_name(rng, "Nguyen", gender),
                 child_birth,
-                parent_id=parent.id,
+                parent_id=parent.pid,
                 generation=parent.generation + 1,
             )
             parent.children.append(child)
@@ -105,13 +105,15 @@ class FamilyDataGenerator:
                     parent_id=None,
                     generation=child.generation,
                 )
-                spouse.spouse_id = child.id
+                spouse.spouse_id = child.pid
                 spouse.is_in_law = True
-                child.spouse_id = spouse.id
+                child.spouse_id = spouse.pid
                 people.append(spouse)
                 next_id += 1
 
-        return root, people
+       tree = FamilyTree()
+       tree.build_from_list(people)
+       return tree, people
 
 
 class BSTNode:
@@ -127,17 +129,17 @@ class PersonBST:
         self.root = None
 
     def insert(self, person):
-        new_node = BSTNode(person.id, person)
+        new_node = BSTNode(person.pid, person)
         if self.root is None:
             self.root = new_node
             return
 
         cur = self.root
         while cur is not None:
-            if person.id == cur.key:
+            if person.pid == cur.key:
                 cur.person = person
                 return
-            if person.id < cur.key:
+            if person.pid < cur.key:
                 if cur.left is None:
                     cur.left = new_node
                     return
@@ -166,18 +168,20 @@ class FamilyTree:
         self.bst = PersonBST()
         self.people_map = {}
         if root is not None:
-            self.people_map[root.id] = root
+            self.people_map[root.pid] = root
             self.bst.insert(root)
 
     def build_from_list(self, people):
         for p in people:
-            self.people_map[p.id] = p
+            self.people_map[p.pid] = p
             self.bst.insert(p)
             if p.parent_id is None and not p.is_in_law and self.root is None:
                 self.root = p
 
     def find_by_id(self, person_id):
         return self.bst.search(person_id)
+    def find_person(self, pid):
+        return self.find_by_id(pid)
 
     def is_ancestor(self, ancestor_id, person_id):
         if ancestor_id is None or person_id is None:
@@ -199,42 +203,48 @@ class FamilyTree:
             cur_id = person.parent_id
         return False
 
-    def add_person(self, person):
-        if person.id in self.people_map:
-            return False, "Ma nguoi da ton tai"
-
-        if person.parent_id is not None:
-            if person.parent_id not in self.people_map:
-                return False, "Khong tim thay cha/me"
-            if self.is_ancestor(person.id, person.parent_id):
-                return False, "Chan thao tac: tao vong lap quan he"
-            parent = self.people_map[person.parent_id]
-            person.generation = parent.generation + 1
-            if person not in parent.children:
-                parent.children.append(person)
-        elif self.root is None and not person.is_in_law:
-            self.root = person
-
-        self.people_map[person.id] = person
-        self.bst.insert(person)
-        return True, "Them nguoi thanh cong"
-
-    def add_child(self, parent_id, child):
+    def add_person(self, pid, name, birth_year, parent_id=None, generation=None, spouse_id=None, is_in_law=False):
+    if pid in self.people_map:
+        return False, "Ma nguoi da ton tai"
+    person = Person(
+        pid,
+        name,
+        birth_year,
+        parent_id=parent_id,
+        generation=generation if generation is not None else 1,
+        spouse_id=spouse_id,
+        is_in_law=is_in_law,
+    )
+    if parent_id is not None:
         if parent_id not in self.people_map:
             return False, "Khong tim thay cha/me"
-        if child.id == parent_id or self.is_ancestor(child.id, parent_id):
-            return False, "Chan thao tac: khong the tao vong lap quan he"
-
+        if self.is_ancestor(pid, parent_id):
+            return False, "Chan thao tac: tao vong lap quan he"
         parent = self.people_map[parent_id]
-        child.parent_id = parent_id
-        child.generation = parent.generation + 1
-        if child not in parent.children:
-            parent.children.append(child)
+        person.generation = parent.generation + 1
+        if person not in parent.children:
+            parent.children.append(person)
+    elif self.root is None and not is_in_law:
+        self.root = person
 
-        if child.id not in self.people_map:
-            self.people_map[child.id] = child
-            self.bst.insert(child)
-        return True, "Them con thanh cong"
+    self.people_map[pid] = person
+    self.bst.insert(person)
+    return True, "Them nguoi thanh cong"
+
+    def add_child(self, parent_id, child_node):
+        if parent_id not in self.people_map:
+            return False, "Khong tim thay cha/me"
+        parent_node = self.people_map[parent_id]
+        if child_node.pid == parent_id or self.is_ancestor(child_node.pid, parent_id):
+            return False, "Chan thao tac: khong the tao vong lap quan he"
+        return self.add_person(
+            child_node.pid,
+            child_node.name,
+            child_node.birth_year,
+            parent_id=parent_id,
+            spouse_id=child_node.spouse_id,
+            is_in_law=child_node.is_in_law,
+        )
 
     def ancestors_list(self, person_id):
         res = []
@@ -303,18 +313,14 @@ class FamilyTree:
 if __name__ == "__main__":
     gen = FamilyDataGenerator(seed=202609)
     for quy_mo in [10**3, 10**4, 10**5]:
-        root, ds = gen.generate(quy_mo)
-        tree = FamilyTree(root)
-        tree.build_from_list(ds)
-        p_mid = tree.find_by_id(quy_mo // 2)
+       tree, ds = gen.generate(quy_mo)
+        p_mid = tree.find_person(quy_mo // 2)
         print(f"Quy mo {quy_mo:6d} | So nguoi: {len(ds):6d} | ID {quy_mo//2}: {p_mid.name}")
 
-    root_1k, ds_1k = gen.generate(1000)
-    tree_1k = FamilyTree(root_1k)
-    tree_1k.build_from_list(ds_1k)
+    tree_1k, ds_1k = gen.generate(1000)
     print("\nIn 3 doi dau cay 1000 nguoi:")
     tree_1k.print_tree(max_depth=3)
 
-    if root_1k.children:
-        con_dau = root_1k.children[0]
-        print("Chan vong lap (gan goc lam con con_dau):", tree_1k.add_child(con_dau.id, root_1k))
+    if tree_1k.root and tree_1k.root.children:
+        con_dau = tree_1k.children[0]
+        print("Chan vong lap (gan goc lam con con_dau):", tree_1k.add_child(con_dau.pid, tree_1k.root))
