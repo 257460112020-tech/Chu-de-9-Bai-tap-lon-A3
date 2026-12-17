@@ -9,6 +9,8 @@ sys.setrecursionlimit(500000)
 
 
 class PersonNode:
+    """Nút thành viên trong cây gia phả (Cn trưởng  - em kế)  đồng thời là nút trong BST theo mã (pid)"""
+    
     def __init__(self, pid, name, birth_year, parent_id=None):
         self.pid = pid
         self.name = name
@@ -22,6 +24,8 @@ class PersonNode:
 
 
 class CustomQueue:
+    """Hàng đợi tự cài đặt  bằng danh sách liên kết đơn cho duyệt theo từng đời (BFS) """
+    
     class _QNode:
         def __init__(self, data):
             self.data = data
@@ -32,23 +36,25 @@ class CustomQueue:
         self.tail = None
         self._size = 0
 
-    def is_empty(self):
-        return self._size == 0
+    def is_empty(self): #kiểm tra hàng đợi có rỗng không
+        return self._size == 0 #trả về True nếu không có phần tử nào
 
-    def enqueue(self, item):
+    def enqueue(self, item): #euqueue: thêm người mới vào cuối hàng đợi 
         new_node = self._QNode(item)
         if self.tail:
             self.tail.next = new_node
         else:
             self.head = new_node
-        self.tail = new_node
-        self._size += 1
+            self.tail = new_node
+        self._size += 1 
 
-    def dequeue(self):
+    def dequeue(self): #dequeue: không có tham số item vì hàm dùng để rút người đầu hàng, không truyền dữ liệu vào
         if self.is_empty():
             return None
         val = self.head.data
         self.head = self.head.next
+        
+        #Trường hợp rút người cuối khiến hàng đợi trống
         if self.head is None:
             self.tail = None
         self._size -= 1
@@ -56,6 +62,7 @@ class CustomQueue:
 
 
 class PersonBST:
+    """Cây nhị phân tìm kiếm (BST) tự cài đặt, khóa là mã thành viên (pid)"""
     def __init__(self):
         self.root = None
 
@@ -91,23 +98,25 @@ class PersonBST:
 
 
 def merge_sort_persons(arr):
-    if len(arr) <= 1:
+    """Sắp xếp danh sách người tăng dần theo năm sinh(xét theo pid nếu trùng năm sinh) bằng sắp xếp trộn"""
+    if len(arr) <= 1: #0 hoặc 1 người thì mặc định đã có thứ tự
         return arr
+    #Cắt đôi mảng tại vị trí giữa
     mid = len(arr) // 2
     left = merge_sort_persons(arr[:mid])
     right = merge_sort_persons(arr[mid:])
-    res = []
-    i = j = 0
-    while i < len(left) and j < len(right):
+    res = [] #danh sách chứa kết quả sau khi trộn
+    i = j = 0 #hai con trỏ duyệt nửa trái (i) và nửa phải (j)
+    while i < len(left) and j < len(right): #lặp khi cả hai nửa đều còn phần tử
         if (left[i].birth_year, left[i].pid) <= (right[j].birth_year, right[j].pid):
-            res.append(left[i])
-            i += 1
+            res.append(left[i]) #thêm vào cuối danh sách
+            i += 1 #tiến con trỏ nửa trái lên 1
         else:
-            res.append(right[j])
-            j += 1
-    res.extend(left[i:])
+            res.append(right[j]) 
+            j += 1 #tiến con trỏ nửa phải lên 1
+    res.extend(left[i:]) #nối nốt các phần tử còn dư vào cuối danh sách (nửa đã duyệt hết cho lát cắt rỗng)
     res.extend(right[j:])
-    return res
+    return res #trả về danh sách đã sắp xếp
 
 
 def binary_search_by_year(sorted_arr, target_year):
@@ -134,6 +143,8 @@ def binary_search_by_year(sorted_arr, target_year):
 
 
 class FamilyTree:
+    """Cây gia phả đa thế hệ (con trưởng - em kế) + BST + thuật toán đệ quy, BFS. sắp xếp và tìm kiếm"""
+    
     def __init__(self):
         self.root = None
         self.bst = PersonBST()
@@ -197,27 +208,32 @@ class FamilyTree:
             return False, f"CHẶN VÒNG LẶP: {child.name} đang là tổ tiên của {new_parent.name}!"
         return True, "Hợp lệ."
 
+   
     def count_descendants(self, node):
-        if node is None:
+         """Đếm số hậu duệ bằng đệ quy"""
+        if node is None: #điều kiện dừng, nút rỗng thì không có hậu duệ
             return 0
-        count = 0
-        child = node.first_child
-        while child is not None:
-            count += 1 + self.count_descendants(child)
-            child = child.next_sibling
-        return count
+        
+        count = 0 #bộ đếm, là kết quả khi node không có con
+        child = node.first_child #trỏ tới người con đầu tiên của node
+        while child is not None: #duyệt qua tất cả các con của node
+            count += 1 + self.count_descendants(child) #cộng 1(chính người con đó) và hậu duệ của người con đó
+            child = child.next_sibling #chuyển sang người con kế tiếp
+        return count #trả về tổng số hậu duệ của node
 
     def get_tree_depth(self, node):
-        if node is None:
+        """tính độ sâu bằng đệ quy"""
+        if node is None: #điều kiện dừng: nút rỗng có độ sâu bằng 0
             return 0
-        max_child_depth = 0
-        child = node.first_child
-        while child is not None:
-            d = self.get_tree_depth(child)
-            if d > max_child_depth:
-                max_child_depth = d
-            child = child.next_sibling
-        return 1 + max_child_depth
+        
+        max_child_depth = 0 #lưu độ sâu lớn nhất trong các nhánh con của node
+        child = node.first_child #trỏ tới người con đầu tiên của node
+        while child is not None: #duyệt qua tất cả các con của node
+            d = self.get_tree_depth(child) #tính độ sâu của các nhánh con hiện tại bằng đệ quy
+            if d > max_child_depth: #nếu nhánh con có độ sâu lớn hơn mức lớn nhất hiện tại
+                max_child_depth = d #cập nhật lại độ sâu lớn nhất
+            child = child.next_sibling #chuyển sang người con kế tiếp (cuối danh sách là None)
+        return 1 + max_child_depth #cộng 1 (tính chính node hiện tại) với nhánh con sâu nhất
 
     def _get_node_level(self, node):
         if node.parent is None:
@@ -225,20 +241,24 @@ class FamilyTree:
         return 1 + self._get_node_level(node.parent)
 
     def find_lca_recursive(self, curr, u, v):
+        """Tìm tổ tiên chung gần nhất (LCA) bằng đệ quy"""
         if curr is None or curr == u or curr == v:
+            #diều kiện dừng: nhánh rỗng -> báo không tìm thấy; gặp u hoặc v -> trả về (LCA nếu nút kia ở bên dưới, hoặc báo lên cha)
             return curr
-        found_count = 0
-        temp_lca = None
-        child = curr.first_child
-        while child is not None:
-            res = self.find_lca_recursive(child, u, v)
-            if res is not None:
-                found_count += 1
-                temp_lca = res
-            child = child.next_sibling
-        if found_count >= 2:
+        
+        found_count = 0 #bộ đếm, đếm số nhánh con tìm thấy u, v hoặc LCA
+        temp_lca = None #biến phụ lưu kết quả khác None từ nhánh con (khi mới tìm thấy ở 1 nhánh)
+        child = curr.first_child #trỏ tới người con đầu tiên của curr
+        while child is not None: #duyệt qua tất cả các con của curr
+            res = self.find_lca_recursive(child, u, v) #tìm u,v (hoặc LCA) trong nhánh con hiện tại
+            if res is not None: #nếu nhánh con này có tìm thấy kết quả
+                found_count += 1 #tăng số nhánh con tìm thấy lên 1
+                temp_lca = res #ghi nhận kết quả để truyền ngược lên cha nếu cần
+            child = child.next_sibling #chuyển sang người con kế tiếp (cuối danh sách là None)
+        
+        if found_count >= 2: #u và v nằm ở 2 nhánh con khác nhau -> curr = LCA
             return curr
-        return temp_lca
+        return temp_lca #trả về kết quả của nhánh duy nhất tìm thấy (hoặc None nếu không thấy)
 
     def render_tree_text(self, node=None, prefix="", is_last=True, lines=None):
         if lines is None:
@@ -260,28 +280,31 @@ class FamilyTree:
         return "\n".join(lines)
 
     def traverse_by_generations(self):
+        """Thuật toán duyệt theo từng đời (BFS theo mức)"""
         if self.root is None:
             return []
         generations = []
         q = CustomQueue()
-        q.enqueue((self.root, 0))
-        while not q.is_empty():
-            curr, gen_idx = q.dequeue()
-            if len(generations) <= gen_idx:
-                generations.append([])
-            generations[gen_idx].append(curr)
-            child = curr.first_child
-            while child is not None:
-                q.enqueue((child, gen_idx + 1))
-                child = child.next_sibling
+        q.enqueue((self.root, 0)) #đưa cụ tổ kèm theo chỉ số đời 0 vào queue
+        while not q.is_empty(): #lặp chừng nào hàng đợi còn người
+            curr, gen_idx = q.dequeue() lấy người ở đầu hàng kèm chỉ số đời ra
+            if len(generations) <= gen_idx: #nếu chưa có list cho chỉ số đời cây
+                generations.append([]) #tạo thêm list rỗng cho đời mới
+            generations[gen_idx].append(curr) #thêm người đó vào list của đời tương ứng
+            
+            child = curr.first_child #trỏ tới người con đầu tiên của curr
+            while child is not None: #duyệt qua tất cả các con của person
+                q.enqueue((child, gen_idx + 1)) #đưa con kèm chỉ số đời tiếp theo vào cuối hàng đợi
+                child = child.next_sibling #chuyển sang người con kế tiếp (người cuối trỏ tới None)
         return generations
 
     def search_in_generation_by_year(self, gen_number, target_year):
+        #hàm cầu nối tự động gọi cả 3 bước gồm: lấy đời, sắp xếp, tìm kiếm nhị phân
         generations = self.traverse_by_generations()
         if gen_number < 1 or gen_number > len(generations):
             return []
-        sorted_gen = merge_sort_persons(generations[gen_number - 1])
-        return binary_search_by_year(sorted_gen, target_year)
+        sorted_gen = merge_sort_persons(generations[gen_number - 1]) #merge_sort_persons ở line 100
+        return binary_search_by_year(sorted_gen, target_year) #binary_search_by_year ở line 120
 
     def get_ancestors(self, pid):
         node = self.find_person(pid)
